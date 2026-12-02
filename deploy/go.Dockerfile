@@ -9,6 +9,7 @@ ENV CGO_ENABLED=0
 COPY go.work ./
 COPY pkg/config/go.mod pkg/config/
 COPY pkg/events/go.mod pkg/events/
+COPY pkg/livestate/go.mod pkg/livestate/
 COPY services/ingestion-api/go.mod services/ingestion-api/go.sum* services/ingestion-api/
 COPY services/consumers/go.mod services/consumers/go.sum* services/consumers/
 COPY services/web-server/go.mod services/web-server/go.sum* services/web-server/

@@ -3,6 +3,7 @@ go 1.26.0
 use (
 	./pkg/config
 	./pkg/events
+	./pkg/livestate
 	./services/consumers
 	./services/ingestion-api
 	./services/web-server

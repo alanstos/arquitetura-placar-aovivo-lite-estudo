@@ -10,7 +10,7 @@ TOPIC        := match-events
 # The repo root is not a module (only go.work), so `./...` does not work here:
 # we match every workspace module by its import path prefix instead.
 GO_PACKAGES  := github.com/alanstos/arquitetura-placar-aovivo-lite-estudo/...
-GO_MODULES   := pkg/events pkg/config services/ingestion-api services/consumers services/web-server
+GO_MODULES   := pkg/events pkg/config pkg/livestate services/ingestion-api services/consumers services/web-server
 
 # Use the local Go toolchain when available; otherwise run Go inside a container
 # (as the current user, so generated files are not owned by root).
