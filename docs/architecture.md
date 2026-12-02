@@ -80,6 +80,40 @@ internal/kafka               producer franz-go (idempotente, acks=all, key=match
 - **Sequence em memória**: o replay do CSV é determinístico, então após um restart os mesmos `(match_id, sequence, event_id)` são republicados e os consumers os descartam. Um provedor real exigiria persistir a última sequence por partida (ver ADR 0006).
 - **Falha de publish**: a sequence só avança após o ack. Em erro o processo termina (`restart: on-failure`), para nunca haver lacuna.
 
+## Consumers por dentro
+
+Um binário (`services/consumers`), papel escolhido por `--role`. Cada papel tem o próprio consumer group e por isso recebe **todos** os eventos.
+
+```
+cmd/main.go            montagem: role → grupo, conexões, shutdown
+internal/kafka         loop comum: poll → handler → commit (manual, depois de gravar)
+internal/postgres      role postgres: match_events + projeção matches na mesma transação
+internal/redisstate    role redis-state: snapshot por partida (WATCH/MULTI)
+internal/fanout        role redis-pubsub: script Lua que publica uma vez por sequence
+```
+
+| Role | Grupo | Réplicas | Grava | Idempotência |
+|---|---|---|---|---|
+| `postgres` | `persistence` | 2 | `match_events`, `matches` | `ON CONFLICT DO NOTHING`; projeção só muda se o insert gravou |
+| `redis-state` | `live-state` | 1 | `match:{id}:snapshot`, `matches:live` | `sequence <= last_sequence` ignorado |
+| `redis-pubsub` | `live-fanout` | 1 | canais `match:{id}` e `matches` | `match:{id}:fanout_seq` no script Lua |
+
+Detalhes e motivos no [ADR 0007](adr/0007-consumer-processing-model.md).
+
+### Redis (`pkg/livestate`)
+
+| Chave / canal | Tipo | Conteúdo |
+|---|---|---|
+| `match:{id}:snapshot` | string (JSON) | `Snapshot`: times, status, placar, `minute`, `clock`, `cards`, `last_sequence`, `recent_events` (últimos 20) |
+| `matches:live` | set | IDs das partidas em andamento (`live` ou `half_time`) |
+| `match:{id}:fanout_seq` | string | última sequence publicada no Pub/Sub |
+| `match:{id}` | canal Pub/Sub | evento canônico (JSON) de uma partida |
+| `matches` | canal Pub/Sub | eventos de todas as partidas (atualizar a listagem) |
+
+O `clock` do snapshot traz `running`, `period`, `base_minute` (0 ou 45), `period_started_at` e `clock_rate`. O cliente calcula `minuto = base_minute + (agora - period_started_at) × clock_rate`. Com o relógio parado (intervalo, fim), ele mostra `minute`.
+
+O status da partida (`scheduled`, `live`, `half_time`, `finished`) é derivado do tipo de evento por `events.StatusAfter`, igual no Postgres e no Redis.
+
 ## Dados mockados (`data/`)
 
 Dois arquivos, imitando APIs reais (fixtures + eventos):

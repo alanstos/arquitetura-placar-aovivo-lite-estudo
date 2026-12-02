@@ -23,10 +23,11 @@ Detalhes em [docs/architecture.md](docs/architecture.md); decisões em [docs/adr
 
 | Caminho | O quê |
 |---|---|
-| `pkg/events` | Contrato canônico (`Event`, tipos, `MatchID`/`EventID` UUID v5, validação). Sem dependências externas. |
+| `pkg/events` | Contrato canônico (`Event`, tipos, `MatchStatus`, `MatchID`/`EventID` UUID v5, validação). Sem dependências externas. |
 | `pkg/config` | Leitura de env vars com default. |
+| `pkg/livestate` | Snapshot do Redis (`Snapshot.Apply`), nomes de chaves e canais. Contrato entre consumers e WebServer. Sem dependência de Redis. |
 | `services/ingestion-api` | Único serviço que conhece o provedor. Interface `DataProvider`, `CsvProvider`, producer Kafka. |
-| `services/consumers` | Um binário, papel escolhido por `--role`. |
+| `services/consumers` | Um binário, papel escolhido por `--role`. Loop Kafka comum em `internal/kafka`; um handler por papel. |
 | `services/web-server` | Única API do frontend (REST + SSE). |
 | `web/` | React + Vite + TypeScript. |
 | `data/` | CSV mockado (`matches.csv`, `events.csv`). |
@@ -42,6 +43,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 | `make reset` | Derruba e **apaga volumes** (necessário para reexecutar o SQL de init). |
 | `make ps`, `make logs s=<svc>` | Status e logs. |
 | `make topics`, `make tail`, `make groups` | Inspeção do Kafka. |
+| `make subscribe [ch=match:<id>]` | Acompanha o Redis Pub/Sub (padrão: canal `matches`). |
 | `make psql`, `make redis-cli` | Shells nos bancos. |
 | `make up REPLAY_SPEED=10` | Sobe com outra velocidade de replay (ou defina no `.env`). |
 | `make status` | Status da IngestionAPI (última sequence por partida). |
@@ -73,7 +75,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 
 1. ✅ Monorepo, compose, contrato do evento.
 2. ✅ IngestionAPI + CsvProvider → Kafka.
-3. Consumers (postgres, redis-state, redis-pubsub).
+3. ✅ Consumers (postgres, redis-state, redis-pubsub).
 4. WebServer REST + SSE.
 5. Frontend.
 6. Docs finais e testes de ordem/idempotência.

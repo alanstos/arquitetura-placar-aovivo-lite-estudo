@@ -35,11 +35,15 @@ flowchart LR
 ## Como rodar
 
 ```bash
-make up        # sobe Kafka (KRaft), Postgres, Redis e a IngestionAPI
+make up        # sobe Kafka (KRaft), Postgres, Redis, IngestionAPI e consumers
 make ps        # tudo "healthy"; kafka-init "Exited (0)"
 make topics    # match-events com 2 partições
 make status    # replay: última sequence publicada por partida
 make tail      # mensagens do tópico (chave = match_id, com partição)
+make groups    # consumer groups: dono de cada partição e lag
+make subscribe # eventos chegando no Redis Pub/Sub (ch=match:<id> para uma partida)
+make psql      # SELECT * FROM matches;
+make redis-cli # GET match:<id>:snapshot
 make test      # testes Go
 make down      # para tudo (make reset apaga também os dados)
 ```
@@ -71,6 +75,7 @@ Para **assistir de novo** do zero: `make reset && make up`. Só reiniciar a Inge
 
 ```
 pkg/events  pkg/config                 # contrato compartilhado e config
+pkg/livestate                          # snapshot e chaves do Redis (consumers ↔ WebServer)
 services/{ingestion-api,consumers,web-server}
 web/                                   # React (fase 5)
 data/                                  # CSV mockado
@@ -84,7 +89,7 @@ Veja também [docs/architecture.md](docs/architecture.md) e [CLAUDE.md](CLAUDE.m
 
 - [x] Fase 1: monorepo, infraestrutura e contrato do evento
 - [x] Fase 2: IngestionAPI
-- [ ] Fase 3: Consumers
+- [x] Fase 3: Consumers
 - [ ] Fase 4: WebServer
 - [ ] Fase 5: Frontend
 - [ ] Fase 6: Documentação final e testes de ordem/idempotência
