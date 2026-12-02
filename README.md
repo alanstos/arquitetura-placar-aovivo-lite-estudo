@@ -44,6 +44,8 @@ make groups    # consumer groups: dono de cada partição e lag
 make subscribe # eventos chegando no Redis Pub/Sub (ch=match:<id> para uma partida)
 make psql      # SELECT * FROM matches;
 make redis-cli # GET match:<id>:snapshot
+make matches   # GET /matches no WebServer
+make watch id=<match_id>  # SSE da partida no terminal
 make test      # testes Go
 make down      # para tudo (make reset apaga também os dados)
 ```
@@ -60,14 +62,30 @@ Para **assistir de novo** do zero: `make reset && make up`. Só reiniciar a Inge
 
 **IngestionAPI** (`localhost:8081`, operacional): `GET /healthz`, `GET /status`.
 
-### WebServer (fase 4)
+### WebServer (`localhost:8080`)
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/matches` | Lista partidas (ao vivo, agendadas, finalizadas) |
-| GET | `/matches/{match_id}` | Detalhe (ao vivo: Redis; finalizada: Postgres) |
-| GET | `/matches/{match_id}/events` | SSE: snapshot + eventos, `id: <sequence>`, suporta `Last-Event-ID` |
-| GET | `/matches/{match_id}/stats` | Estatísticas de partida encerrada |
+| GET | `/matches[?status=]` | Lista partidas (Postgres). `status`: `scheduled`, `live`, `half_time`, `finished` |
+| GET | `/matches/{match_id}` | Detalhe: snapshot do Redis enquanto não terminou; reconstruído do Postgres depois. Campo `source` diz de onde veio |
+| GET | `/matches/{match_id}/events` | SSE da partida (abaixo) |
+| GET | `/matches/{match_id}/stats` | Estatísticas (gols por tempo, artilheiros, cartões, linha do tempo), do Postgres |
+| GET | `/events` | SSE com eventos de todas as partidas (para a listagem) |
+| GET | `/healthz` | Health check |
+
+**SSE da partida**: ao conectar, chega um `event: snapshot` (com `id` = `last_sequence`) e depois um `event: match_event` por evento (com `id` = `sequence`). Ao reconectar com `Last-Event-ID` (o `EventSource` envia sozinho) ou `?last_event_id=`, o servidor manda só o que faltou; se não conseguir, manda um snapshot novo.
+
+```
+retry: 3000
+
+event: snapshot
+id: 7
+data: {"match_id":"…","status":"live","home_score":1,…,"source":"redis"}
+
+event: match_event
+id: 8
+data: {"schema_version":1,"sequence":8,"type":"SECOND_HALF_STARTED",…}
+```
 
 `match_id` é sempre UUID v5, nunca sequencial.
 
@@ -90,6 +108,6 @@ Veja também [docs/architecture.md](docs/architecture.md) e [CLAUDE.md](CLAUDE.m
 - [x] Fase 1: monorepo, infraestrutura e contrato do evento
 - [x] Fase 2: IngestionAPI
 - [x] Fase 3: Consumers
-- [ ] Fase 4: WebServer
+- [x] Fase 4: WebServer
 - [ ] Fase 5: Frontend
 - [ ] Fase 6: Documentação final e testes de ordem/idempotência

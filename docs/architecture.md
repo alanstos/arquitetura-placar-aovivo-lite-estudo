@@ -130,3 +130,45 @@ Ver [`deploy/postgres/init/001_schema.sql`](../deploy/postgres/init/001_schema.s
 
 - `match_events`: log de eventos (fonte de verdade do histórico).
 - `matches`: projeção por partida (placar, status, `last_sequence`), atualizada na mesma transação do insert.
+
+## WebServer por dentro
+
+```
+cmd/main.go          montagem: config, Postgres, Redis, HTTP, shutdown
+internal/api         rotas, handlers REST, SSE, estatísticas
+internal/postgres    lista de partidas e log de eventos
+internal/redislive   snapshot e Subscribe no Pub/Sub
+```
+
+| Rota | Fonte |
+|---|---|
+| `GET /matches` | Postgres `matches` |
+| `GET /matches/{id}` | Redis enquanto `status != finished`; depois Postgres (eventos → `Snapshot.Apply`) |
+| `GET /matches/{id}/events` | Redis Pub/Sub `match:{id}` + snapshot |
+| `GET /matches/{id}/stats` | Postgres `match_events` |
+| `GET /events` | Redis Pub/Sub `matches` |
+
+O detalhe usa o **mesmo `Snapshot.Apply`** do consumer `redis-state`. Por isso uma partida lida do Redis e uma reconstruída do Postgres têm exatamente o mesmo formato.
+
+### Protocolo SSE da partida
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as WebServer
+    participant R as Redis
+    B->>W: GET /matches/{id}/events (Last-Event-ID?)
+    W->>R: SUBSCRIBE match:{id} (espera confirmação)
+    W->>R: GET match:{id}:snapshot
+    alt sem Last-Event-ID, ou lacuna maior que recent_events
+        W-->>B: event: snapshot, id: last_sequence
+    else reconexão coberta pelo snapshot
+        W-->>B: event: match_event (só os que faltaram)
+    end
+    loop Pub/Sub
+        R-->>W: evento
+        W-->>B: event: match_event, id: sequence (só se sequence > último enviado)
+    end
+```
+
+Detalhes e motivos no [ADR 0008](adr/0008-sse-protocol.md).
