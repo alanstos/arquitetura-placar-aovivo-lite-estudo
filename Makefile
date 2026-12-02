@@ -60,7 +60,7 @@ status: ## Show IngestionAPI replay status (last sequence per match)
 
 .PHONY: matches
 matches: ## List matches from the WebServer (GET /matches)
-	@curl -fsS localhost:8080/matches | python3 -m json.tool
+	@curl -fsS localhost:8080/matches | python3 -m json.tool --no-ensure-ascii
 
 .PHONY: watch
 watch: ## Follow the SSE stream of a match (id=<match_id>, see make matches)
