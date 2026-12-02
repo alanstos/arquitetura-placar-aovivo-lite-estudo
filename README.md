@@ -35,7 +35,14 @@ flowchart LR
 ## Como rodar
 
 ```bash
-make up        # sobe Kafka (KRaft), Postgres, Redis, IngestionAPI e consumers
+make up        # sobe tudo: Kafka (KRaft), Postgres, Redis, IngestionAPI, consumers, WebServer e frontend
+```
+
+Abra **http://localhost:3000** e clique na partida **Ao vivo**. Com a velocidade padrão (60x), a partida inteira dura ~2 minutos: placar, cronômetro, animações de gol e cartão e linha do tempo atualizam sem recarregar a página. Para assistir de novo: `make reset && make up`.
+
+Inspeção e testes:
+
+```bash
 make ps        # tudo "healthy"; kafka-init "Exited (0)"
 make topics    # match-events com 2 partições
 make status    # replay: última sequence publicada por partida
@@ -47,10 +54,15 @@ make redis-cli # GET match:<id>:snapshot
 make matches   # GET /matches no WebServer
 make watch id=<match_id>  # SSE da partida no terminal
 make test      # testes Go
+make web-test  # testes e type check do frontend (precisa de Node 22+)
 make down      # para tudo (make reset apaga também os dados)
 ```
 
 `make help` lista todos os alvos.
+
+### Frontend em modo dev
+
+Com a stack no ar, `make web-install` (uma vez) e `make web-dev`: o Vite sobe em http://localhost:5173 com hot reload e faz proxy de `/api` para o WebServer (`localhost:8080`).
 
 ### Replay dos dados
 
@@ -95,7 +107,7 @@ data: {"schema_version":1,"sequence":8,"type":"SECOND_HALF_STARTED",…}
 pkg/events  pkg/config                 # contrato compartilhado e config
 pkg/livestate                          # snapshot e chaves do Redis (consumers ↔ WebServer)
 services/{ingestion-api,consumers,web-server}
-web/                                   # React (fase 5)
+web/                                   # React + Vite + TypeScript (nginx no compose)
 data/                                  # CSV mockado
 deploy/                                # docker-compose + SQL
 docs/                                  # arquitetura e ADRs
@@ -109,5 +121,5 @@ Veja também [docs/architecture.md](docs/architecture.md) e [CLAUDE.md](CLAUDE.m
 - [x] Fase 2: IngestionAPI
 - [x] Fase 3: Consumers
 - [x] Fase 4: WebServer
-- [ ] Fase 5: Frontend
+- [x] Fase 5: Frontend
 - [ ] Fase 6: Documentação final e testes de ordem/idempotência

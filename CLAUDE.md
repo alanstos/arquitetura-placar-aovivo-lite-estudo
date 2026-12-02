@@ -29,7 +29,7 @@ Detalhes em [docs/architecture.md](docs/architecture.md); decisões em [docs/adr
 | `services/ingestion-api` | Único serviço que conhece o provedor. Interface `DataProvider`, `CsvProvider`, producer Kafka. |
 | `services/consumers` | Um binário, papel escolhido por `--role`. Loop Kafka comum em `internal/kafka`; um handler por papel. |
 | `services/web-server` | Única API do frontend (REST + SSE). Lê Postgres e Redis; nunca Kafka. Handlers em `internal/api` dependem de interfaces (`History`, `Live`). |
-| `web/` | React + Vite + TypeScript. |
+| `web/` | React + Vite + TypeScript, sem router nem libs de estado. Chama sempre `/api/*` (proxy do Vite em dev, nginx no compose). Lógica pura em `src/lib` (com testes vitest). |
 | `data/` | CSV mockado (`matches.csv`, `events.csv`). |
 | `deploy/` | `docker-compose.yml`, `go.Dockerfile` (imagem única para os serviços Go, `--build-arg SERVICE=<nome>`) e SQL de init do Postgres. |
 
@@ -47,6 +47,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 | `make psql`, `make redis-cli` | Shells nos bancos. |
 | `make up REPLAY_SPEED=10` | Sobe com outra velocidade de replay (ou defina no `.env`). |
 | `make status` | Status da IngestionAPI (última sequence por partida). |
+| `make web-install`, `make web-dev`, `make web-test`, `make web-build` | Frontend (Node 22+ local). Dev server em `:5173`; no compose, `:3000`. |
 | `make matches`, `make watch id=<match_id>` | WebServer: lista de partidas e SSE de uma partida. |
 | `make test`, `make vet`, `make fmt`, `make tidy` | Go. Sem Go local, rodam em container `golang:1.26-alpine`. |
 
@@ -78,7 +79,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 2. ✅ IngestionAPI + CsvProvider → Kafka.
 3. ✅ Consumers (postgres, redis-state, redis-pubsub).
 4. ✅ WebServer REST + SSE.
-5. Frontend.
+5. ✅ Frontend.
 6. Docs finais e testes de ordem/idempotência.
 
 Pare ao fim de cada fase e mostre como validar.

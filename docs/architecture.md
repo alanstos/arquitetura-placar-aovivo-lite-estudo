@@ -172,3 +172,31 @@ sequenceDiagram
 ```
 
 Detalhes e motivos no [ADR 0008](adr/0008-sse-protocol.md).
+
+## Frontend por dentro
+
+```
+web/src/lib/types.ts        tipos espelhando o JSON do WebServer
+web/src/lib/api.ts          chamadas REST (sempre /api/...)
+web/src/lib/matchState.ts   applyEvent: mesmas regras do Snapshot.Apply + detecção de lacuna
+web/src/lib/clock.ts        cronômetro calculado no cliente
+web/src/lib/hooks.ts        useMatchStream (SSE da partida), useMatches (lista + /events)
+web/src/components/         MatchList, MatchPage, LiveMatch, FinishedMatch, Scoreboard...
+web/nginx.conf              serve o build e faz proxy de /api (buffering desligado para SSE)
+```
+
+Telas, escolhidas pelo hash da URL:
+- `#/`: listagem (ao vivo, próximas, encerradas). Recarrega `GET /matches` quando chega qualquer evento em `GET /events`.
+- `#/matches/{id}`: se a partida está encerrada, mostra as estatísticas (`/stats`, sem tempo real). Senão, acompanha a partida por SSE. Quando ela termina, aparece o botão "Ver estatísticas".
+
+Regras do cliente ao receber eventos ([ADR 0009](adr/0009-frontend.md)):
+
+| Chega | Ação |
+|---|---|
+| `snapshot` | Substitui o estado |
+| `match_event` com `sequence = last + 1` | Aplica (`applyEvent`) e dispara animação se for gol ou cartão |
+| `match_event` com `sequence <= last` | Ignora (duplicata) |
+| `match_event` com `sequence > last + 1` | Lacuna: recarrega `GET /matches/{id}` |
+| conexão caiu | O `EventSource` reconecta com `Last-Event-ID`. Se o browser desistir (resposta não-200), o hook cria outro em 3 s com `?last_event_id=` |
+
+O cronômetro depende do relógio do browser estar próximo do relógio do servidor (`occurred_at` é UTC do servidor). No compose local é a mesma máquina.
