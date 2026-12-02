@@ -113,3 +113,22 @@ tidy: ## Run go mod tidy in every module
 		echo "tidy $$m"; \
 		$(GO) -C $$m mod tidy || exit 1; \
 	done
+
+## ---------- Frontend (web/, needs Node 22+) ----------
+
+.PHONY: web-install
+web-install: ## Install frontend dependencies
+	npm --prefix web ci
+
+.PHONY: web-dev
+web-dev: ## Run the Vite dev server on :5173 (needs the stack up for /api)
+	npm --prefix web run dev
+
+.PHONY: web-test
+web-test: ## Run frontend unit tests and the type check
+	npm --prefix web test
+	npm --prefix web run typecheck
+
+.PHONY: web-build
+web-build: ## Build the frontend into web/dist
+	npm --prefix web run build

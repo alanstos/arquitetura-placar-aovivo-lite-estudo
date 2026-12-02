@@ -4,6 +4,7 @@
 # Consumers (no ports): consumer-postgres x2, consumer-redis-state, consumer-redis-pubsub.
 #
 # Host ports:
+#   Frontend     localhost:3000 (open this in the browser)
 #   WebServer    localhost:8080 (REST + SSE, the frontend API)
 #   IngestionAPI localhost:8081 (/healthz, /status)
 #   Kafka    localhost:29092  (inside the network: kafka:9092)
@@ -191,6 +192,22 @@ services:
     restart: on-failure
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # React build served by nginx; /api/* is proxied to web-server.
+  web:
+    build:
+      context: ../web
+    depends_on:
+      web-server:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 5s
       timeout: 3s
       retries: 10
