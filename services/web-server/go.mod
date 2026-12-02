@@ -1,3 +1,3 @@
 module github.com/alanstos/arquitetura-placar-aovivo-lite-estudo/services/web-server
 
-go 1.25
+go 1.26.0

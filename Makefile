@@ -1,12 +1,13 @@
 SHELL := /bin/bash
 
 COMPOSE      := docker compose -f deploy/docker-compose.yml -p placar
-GO_IMAGE     := golang:1.25-alpine
+GO_IMAGE     := golang:1.26-alpine
 KAFKA_BIN    := /opt/kafka/bin
 TOPIC        := match-events
 # The repo root is not a module (only go.work), so `./...` does not work here:
 # we match every workspace module by its import path prefix instead.
 GO_PACKAGES  := github.com/alanstos/arquitetura-placar-aovivo-lite-estudo/...
+GO_MODULES   := pkg/events pkg/config services/ingestion-api services/consumers services/web-server
 
 # Use the local Go toolchain when available; otherwise run Go inside a container
 # (as the current user, so generated files are not owned by root).
@@ -84,11 +85,11 @@ vet: ## Run go vet for all modules
 
 .PHONY: fmt
 fmt: ## Format Go code
-	$(GO) fmt $(GO_PACKAGES)
+	@for m in $(GO_MODULES); do $(GO) -C $$m fmt ./... || exit 1; done
 
 .PHONY: tidy
 tidy: ## Run go mod tidy in every module
-	@for m in pkg/events pkg/config services/ingestion-api services/consumers services/web-server; do \
+	@for m in $(GO_MODULES); do \
 		echo "tidy $$m"; \
 		$(GO) -C $$m mod tidy || exit 1; \
 	done

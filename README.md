@@ -29,7 +29,7 @@ flowchart LR
 
 - Docker + Docker Compose v2
 - `make` (`sudo apt install make`)
-- Go 1.25+ é **opcional**: sem ele, `make test` roda Go dentro de um container.
+- Go 1.26+ é **opcional**: sem ele, `make test` roda Go dentro de um container.
 - Node 22+ (a partir da fase 5)
 
 ## Como rodar

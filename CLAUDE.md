@@ -43,7 +43,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 | `make ps`, `make logs s=<svc>` | Status e logs. |
 | `make topics`, `make tail`, `make groups` | Inspeção do Kafka. |
 | `make psql`, `make redis-cli` | Shells nos bancos. |
-| `make test`, `make vet`, `make fmt`, `make tidy` | Go. Sem Go local, rodam em container `golang:1.25-alpine`. |
+| `make test`, `make vet`, `make fmt`, `make tidy` | Go. Sem Go local, rodam em container `golang:1.26-alpine`. |
 
 ## Regras invioláveis
 
