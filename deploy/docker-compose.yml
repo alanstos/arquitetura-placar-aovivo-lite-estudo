@@ -2,6 +2,7 @@
 # Run from the repo root with `make up` (project name: placar).
 #
 # Host ports:
+#   IngestionAPI localhost:8081 (/healthz, /status)
 #   Kafka    localhost:29092  (inside the network: kafka:9092)
 #   Postgres localhost:5432
 #   Redis    localhost:6379
@@ -89,6 +90,33 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  ingestion-api:
+    build:
+      context: ..
+      dockerfile: deploy/go.Dockerfile
+      args:
+        SERVICE: ingestion-api
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      DATA_DIR: /data
+      HTTP_ADDR: ":8081"
+      # 1 = real time, 10, 60 (default: one match minute per second).
+      REPLAY_SPEED: ${REPLAY_SPEED:-60}
+    volumes:
+      - ../data:/data:ro
+    ports:
+      - "8081:8081"
+    # On a publish error the process exits; replaying is safe (same IDs and sequences).
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   kafka-data:

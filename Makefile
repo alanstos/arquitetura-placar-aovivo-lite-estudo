@@ -1,6 +1,9 @@
 SHELL := /bin/bash
 
-COMPOSE      := docker compose -f deploy/docker-compose.yml -p placar
+# Optional .env at the repo root (see .env.example). Variables can also be
+# passed on the command line, e.g. `make up REPLAY_SPEED=10`.
+ENV_FILE     := $(if $(wildcard .env),--env-file .env)
+COMPOSE      := docker compose -f deploy/docker-compose.yml -p placar $(ENV_FILE)
 GO_IMAGE     := golang:1.26-alpine
 KAFKA_BIN    := /opt/kafka/bin
 TOPIC        := match-events
@@ -50,6 +53,10 @@ logs: ## Follow logs (use s=<service> to filter)
 	$(COMPOSE) logs -f $(s)
 
 ## ---------- Inspection ----------
+
+.PHONY: status
+status: ## Show IngestionAPI replay status (last sequence per match)
+	@curl -fsS localhost:8081/status | python3 -m json.tool
 
 .PHONY: topics
 topics: ## Describe the match-events topic
