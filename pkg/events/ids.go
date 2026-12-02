@@ -79,3 +79,9 @@ func mustParseUUID(s string) [16]byte {
 	}
 	return u
 }
+
+// IsUUID reports whether s is a UUID in canonical text form.
+// Services use it to reject malformed match IDs (e.g. sequential numbers).
+func IsUUID(s string) bool {
+	return isUUID(s)
+}
