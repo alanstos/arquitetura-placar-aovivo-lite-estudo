@@ -1,0 +1,22 @@
+external_match_id,elapsed_seconds,kind,minute,side,player
+1001,0,kickoff,0,,
+1001,510,yellow,9,away,Diego Moura
+1001,1350,goal,23,home,Rafael Lima
+1001,2250,goal,38,away,Thiago Reis
+1001,2550,red,43,away,Diego Moura
+1001,2820,halftime,45,,
+1001,3720,second_half,46,,
+1001,4530,goal,59,home,Bruno Castro
+1001,5130,yellow,69,home,Lucas Prado
+1001,6030,goal,84,home,Rafael Lima
+1001,6600,fulltime,90,,
+1002,0,kickoff,0,,
+1002,780,goal,13,away,Caio Nunes
+1002,1980,yellow,33,home,Marcos Teles
+1002,2760,halftime,45,,
+1002,3660,second_half,46,,
+1002,4200,goal,55,home,Pedro Alves
+1002,5040,yellow,69,away,Vitor Sá
+1002,5640,goal,79,home,Pedro Alves
+1002,6240,goal,89,away,Caio Nunes
+1002,6480,fulltime,90,,
