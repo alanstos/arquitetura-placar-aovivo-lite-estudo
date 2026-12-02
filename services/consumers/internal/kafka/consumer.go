@@ -66,7 +66,14 @@ func Run(ctx context.Context, cfg Config, h Handler, log *slog.Logger) error {
 	}
 	// Close leaves the group, so the other replicas take over our partitions
 	// right away. It does not commit: anything not committed is read again.
-	defer client.Close()
+	// With BlockRebalanceOnPoll, leaving the group waits until rebalancing is
+	// allowed, so we must allow it first or Close would hang.
+	defer func() {
+		log.Info("leaving consumer group")
+		client.AllowRebalance()
+		client.Close()
+		log.Info("left consumer group")
+	}()
 
 	log.Info("consumer started", "group", cfg.Group, "topic", cfg.Topic, "brokers", cfg.Brokers)
 	for {
