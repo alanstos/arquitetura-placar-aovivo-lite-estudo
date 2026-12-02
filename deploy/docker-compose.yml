@@ -30,7 +30,7 @@ x-consumer: &consumer
 
 services:
   kafka:
-    image: apache/kafka:4.1.0
+    image: apache/kafka:4.1.2
     hostname: kafka
     ports:
       - "29092:29092"
@@ -64,7 +64,7 @@ services:
 
   # One-shot job: creates the topic and exits.
   kafka-init:
-    image: apache/kafka:4.1.0
+    image: apache/kafka:4.1.2
     depends_on:
       kafka:
         condition: service_healthy
