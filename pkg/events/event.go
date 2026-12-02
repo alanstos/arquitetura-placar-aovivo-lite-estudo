@@ -77,6 +77,16 @@ type ScheduledPayload struct {
 	KickoffAt time.Time `json:"kickoff_at"`
 }
 
+// PeriodPayload is the (optional) payload of MATCH_STARTED and SECOND_HALF_STARTED.
+//
+// ClockRate is how many match seconds pass per real second. It is 1 for a real
+// provider and > 1 when a simulation is replayed faster (e.g. 60 = 1 min per second).
+// The client clock computes: minute = base + (now - occurred_at) * clock_rate.
+// Missing or zero means 1.
+type PeriodPayload struct {
+	ClockRate float64 `json:"clock_rate"`
+}
+
 // New builds an event with SchemaVersion and a deterministic EventID filled in.
 func New(matchID string, sequence int64, typ EventType, minute int, occurredAt time.Time) Event {
 	return Event{
