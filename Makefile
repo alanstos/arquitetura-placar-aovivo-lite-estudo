@@ -58,6 +58,15 @@ logs: ## Follow logs (use s=<service> to filter)
 status: ## Show IngestionAPI replay status (last sequence per match)
 	@curl -fsS localhost:8081/status | python3 -m json.tool
 
+.PHONY: matches
+matches: ## List matches from the WebServer (GET /matches)
+	@curl -fsS localhost:8080/matches | python3 -m json.tool
+
+.PHONY: watch
+watch: ## Follow the SSE stream of a match (id=<match_id>, see make matches)
+	@test -n "$(id)" || { echo "usage: make watch id=<match_id>"; exit 1; }
+	curl -sN localhost:8080/matches/$(id)/events
+
 .PHONY: topics
 topics: ## Describe the match-events topic
 	$(COMPOSE) exec kafka $(KAFKA_BIN)/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic $(TOPIC)

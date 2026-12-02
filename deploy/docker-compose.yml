@@ -4,6 +4,7 @@
 # Consumers (no ports): consumer-postgres x2, consumer-redis-state, consumer-redis-pubsub.
 #
 # Host ports:
+#   WebServer    localhost:8080 (REST + SSE, the frontend API)
 #   IngestionAPI localhost:8081 (/healthz, /status)
 #   Kafka    localhost:29092  (inside the network: kafka:9092)
 #   Postgres localhost:5432
@@ -167,6 +168,32 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+
+  # The only API of the frontend. Reads Postgres and Redis; never Kafka.
+  web-server:
+    build:
+      context: ..
+      dockerfile: deploy/go.Dockerfile
+      args:
+        SERVICE: web-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      HTTP_ADDR: ":8080"
+      POSTGRES_URL: postgres://placar:placar@postgres:5432/placar?sslmode=disable
+      REDIS_ADDR: redis:6379
+      CORS_ALLOW_ORIGIN: "*"
+    ports:
+      - "8080:8080"
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   kafka-data:
