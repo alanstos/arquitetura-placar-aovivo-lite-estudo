@@ -41,8 +41,8 @@ reset: ## Stop the stack and DELETE all volumes (Kafka, Postgres, Redis data)
 	$(COMPOSE) down -v
 
 .PHONY: ps
-ps: ## Show container status
-	$(COMPOSE) ps
+ps: ## Show container status (including finished one-shot jobs)
+	$(COMPOSE) ps -a --format "table {{.Service}}\t{{.Status}}\t{{.Ports}}"
 
 .PHONY: logs
 logs: ## Follow logs (use s=<service> to filter)
