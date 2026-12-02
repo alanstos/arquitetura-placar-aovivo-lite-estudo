@@ -30,7 +30,7 @@ Detalhes em [docs/architecture.md](docs/architecture.md); decisões em [docs/adr
 | `services/web-server` | Única API do frontend (REST + SSE). |
 | `web/` | React + Vite + TypeScript. |
 | `data/` | CSV mockado (`matches.csv`, `events.csv`). |
-| `deploy/` | `docker-compose.yml` e SQL de init do Postgres. |
+| `deploy/` | `docker-compose.yml`, `go.Dockerfile` (imagem única para os serviços Go, `--build-arg SERVICE=<nome>`) e SQL de init do Postgres. |
 
 Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/*` pelo caminho `github.com/alanstos/arquitetura-placar-aovivo-lite-estudo/pkg/...`.
 
@@ -43,6 +43,8 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 | `make ps`, `make logs s=<svc>` | Status e logs. |
 | `make topics`, `make tail`, `make groups` | Inspeção do Kafka. |
 | `make psql`, `make redis-cli` | Shells nos bancos. |
+| `make up REPLAY_SPEED=10` | Sobe com outra velocidade de replay (ou defina no `.env`). |
+| `make status` | Status da IngestionAPI (última sequence por partida). |
 | `make test`, `make vet`, `make fmt`, `make tidy` | Go. Sem Go local, rodam em container `golang:1.26-alpine`. |
 
 ## Regras invioláveis
@@ -54,7 +56,8 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 5. **Idempotência**: todo consumer tolera reprocessamento. Postgres via `UNIQUE(match_id, sequence)` + `ON CONFLICT DO NOTHING`; Redis ignorando `sequence <= last_applied`.
 6. **Commit de offset só depois de gravar** (at-least-once + idempotência = efeito exactly-once).
 7. **Producer idempotente** com `acks=all`.
-8. Configuração apenas por env vars (via `pkg/config`), com defaults que funcionam no compose.
+8. **Sequence nunca pula**: a IngestionAPI só avança a sequence depois do ack do Kafka; em erro de publish o processo termina e o replay recomeça (determinístico).
+9. Configuração apenas por env vars (via `pkg/config`), com defaults que funcionam no compose.
 
 ## Convenções
 
@@ -63,11 +66,13 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 - HTTP com `net/http` (padrões de rota do Go 1.22+). Kafka com `franz-go`.
 - Schema do Postgres em `deploy/postgres/init/*.sql` (SQL puro, numerado).
 - Testes de unidade ao lado do código (`*_test.go`).
+- Módulos de serviço referenciam `pkg/*` com `require ... v0.0.0` + `replace => ../../pkg/...` no `go.mod` (assim `go mod tidy` funciona por módulo).
+- Código de serviço fica em `internal/`; `cmd/main.go` só faz a montagem (config, dependências, shutdown).
 
 ## Fases
 
 1. ✅ Monorepo, compose, contrato do evento.
-2. IngestionAPI + CsvProvider → Kafka.
+2. ✅ IngestionAPI + CsvProvider → Kafka.
 3. Consumers (postgres, redis-state, redis-pubsub).
 4. WebServer REST + SSE.
 5. Frontend.

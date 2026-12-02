@@ -52,9 +52,33 @@ Definido em [`pkg/events/event.go`](../pkg/events/event.go).
 | `occurred_at` | Instante real (UTC). O cronômetro do cliente é calculado a partir dos `occurred_at` de `MATCH_STARTED` e `SECOND_HALF_STARTED`. |
 | `team` | `home` ou `away`; obrigatório para gol e cartões. |
 | `player` | Opcional. |
-| `payload` | JSON livre. Em `MATCH_SCHEDULED`: `{home_team, away_team, kickoff_at}`. |
+| `payload` | JSON livre. Em `MATCH_SCHEDULED`: `{home_team, away_team, kickoff_at}`. Em `MATCH_STARTED` e `SECOND_HALF_STARTED`: `{clock_rate}`. |
 
 `MATCH_SCHEDULED` é sempre o `sequence = 1` de uma partida e carrega os dados de cadastro, para que consumers e WebServer não precisem consultar o provedor.
+
+### Cronômetro e `clock_rate`
+
+O cliente calcula o relógio sem receber "ticks" do servidor:
+
+```
+minuto = minuto_base_do_período + (agora - occurred_at_do_início_do_período) × clock_rate
+```
+
+`clock_rate` é 1 com um provedor real e igual a `REPLAY_SPEED` no replay do CSV (60 → 1 minuto de jogo por segundo). Ausente ou 0 significa 1.
+
+## IngestionAPI por dentro
+
+```
+cmd/main.go                  montagem: config, provider, producer, HTTP, shutdown
+internal/provider            interface DataProvider + Update (neutro)
+internal/provider/csvprovider  lê CSV, traduz vocabulário, agenda a linha do tempo
+internal/ingest              Update → Event: match_id (UUID v5), sequence, payload
+internal/kafka               producer franz-go (idempotente, acks=all, key=match_id)
+```
+
+- **Trocar de provedor**: criar `internal/provider/<novo>` implementando `DataProvider` e trocar o bloco marcado em `cmd/main.go`. Nada fora de `services/ingestion-api` muda.
+- **Sequence em memória**: o replay do CSV é determinístico, então após um restart os mesmos `(match_id, sequence, event_id)` são republicados e os consumers os descartam. Um provedor real exigiria persistir a última sequence por partida (ver ADR 0006).
+- **Falha de publish**: a sequence só avança após o ack. Em erro o processo termina (`restart: on-failure`), para nunca haver lacuna.
 
 ## Dados mockados (`data/`)
 

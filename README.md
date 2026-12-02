@@ -35,16 +35,28 @@ flowchart LR
 ## Como rodar
 
 ```bash
-make up        # sobe Kafka (KRaft), Postgres e Redis
+make up        # sobe Kafka (KRaft), Postgres, Redis e a IngestionAPI
 make ps        # tudo "healthy"; kafka-init "Exited (0)"
 make topics    # match-events com 2 partições
+make status    # replay: última sequence publicada por partida
+make tail      # mensagens do tópico (chave = match_id, com partição)
 make test      # testes Go
 make down      # para tudo (make reset apaga também os dados)
 ```
 
 `make help` lista todos os alvos.
 
-## Endpoints (WebServer, fase 4)
+### Replay dos dados
+
+A IngestionAPI reproduz `data/*.csv` em `REPLAY_SPEED` (padrão **60x**: 1 minuto de jogo por segundo, partida inteira em ~110 s). Para mudar: `make up REPLAY_SPEED=10` ou crie um `.env` a partir do `.env.example`.
+
+Para **assistir de novo** do zero: `make reset && make up`. Só reiniciar a IngestionAPI republica os mesmos eventos (mesmos IDs e sequences), que os consumers descartam como duplicatas.
+
+## Endpoints
+
+**IngestionAPI** (`localhost:8081`, operacional): `GET /healthz`, `GET /status`.
+
+### WebServer (fase 4)
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -71,7 +83,7 @@ Veja também [docs/architecture.md](docs/architecture.md) e [CLAUDE.md](CLAUDE.m
 ## Status
 
 - [x] Fase 1: monorepo, infraestrutura e contrato do evento
-- [ ] Fase 2: IngestionAPI
+- [x] Fase 2: IngestionAPI
 - [ ] Fase 3: Consumers
 - [ ] Fase 4: WebServer
 - [ ] Fase 5: Frontend
