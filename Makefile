@@ -4,13 +4,18 @@ COMPOSE      := docker compose -f deploy/docker-compose.yml -p placar
 GO_IMAGE     := golang:1.25-alpine
 KAFKA_BIN    := /opt/kafka/bin
 TOPIC        := match-events
-GO_PACKAGES  := ./pkg/... ./services/...
+# The repo root is not a module (only go.work), so `./...` does not work here:
+# we match every workspace module by its import path prefix instead.
+GO_PACKAGES  := github.com/alanstos/arquitetura-placar-aovivo-lite-estudo/...
 
-# Use the local Go toolchain when available; otherwise run Go inside a container.
+# Use the local Go toolchain when available; otherwise run Go inside a container
+# (as the current user, so generated files are not owned by root).
 ifeq ($(shell command -v go 2>/dev/null),)
-GO := docker run --rm -v $(CURDIR):/src -w /src \
-	-v placar-gomod:/go/pkg/mod -v placar-gocache:/root/.cache/go-build \
-	-e CGO_ENABLED=0 $(GO_IMAGE) go
+GO_CACHE := $(HOME)/.cache/placar-go
+GO := mkdir -p $(GO_CACHE) && docker run --rm -u $(shell id -u):$(shell id -g) \
+	-v $(CURDIR):/src -w /src -v $(GO_CACHE):/cache \
+	-e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod -e CGO_ENABLED=0 \
+	$(GO_IMAGE) go
 else
 GO := go
 endif
