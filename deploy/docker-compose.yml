@@ -1,6 +1,8 @@
 # Local stack for the live scoreboard study project.
 # Run from the repo root with `make up` (project name: placar).
 #
+# Consumers (no ports): consumer-postgres x2, consumer-redis-state, consumer-redis-pubsub.
+#
 # Host ports:
 #   IngestionAPI localhost:8081 (/healthz, /status)
 #   Kafka    localhost:29092  (inside the network: kafka:9092)
@@ -8,6 +10,22 @@
 #   Redis    localhost:6379
 
 name: placar
+
+# Shared settings of the three consumer services (same image, different --role).
+x-consumer: &consumer
+  build:
+    context: ..
+    dockerfile: deploy/go.Dockerfile
+    args:
+      SERVICE: consumers
+  image: placar-consumers
+  environment:
+    KAFKA_BROKERS: kafka:9092
+    POSTGRES_URL: postgres://placar:placar@postgres:5432/placar?sslmode=disable
+    REDIS_ADDR: redis:6379
+  # If a store stays down, the consumer exits without committing and restarts:
+  # the event is read again (at-least-once) and dropped if already stored.
+  restart: on-failure
 
 services:
   kafka:
@@ -117,6 +135,38 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Group "persistence": 2 replicas share the 2 partitions (one each).
+  consumer-postgres:
+    <<: *consumer
+    command: ["--role=postgres"]
+    deploy:
+      replicas: 2
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  # Group "live-state": snapshot per match in Redis.
+  consumer-redis-state:
+    <<: *consumer
+    command: ["--role=redis-state"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Group "live-fanout": publishes every event to Redis Pub/Sub.
+  consumer-redis-pubsub:
+    <<: *consumer
+    command: ["--role=redis-pubsub"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   kafka-data:

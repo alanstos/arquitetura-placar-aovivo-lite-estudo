@@ -72,6 +72,10 @@ tail: ## Print messages from match-events with key and partition
 groups: ## Describe all consumer groups (lag per partition)
 	$(COMPOSE) exec kafka $(KAFKA_BIN)/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --all-groups
 
+.PHONY: subscribe
+subscribe: ## Follow Redis Pub/Sub (default channel: matches; or ch=match:<match_id>)
+	$(COMPOSE) exec redis redis-cli SUBSCRIBE $(or $(ch),matches)
+
 .PHONY: psql
 psql: ## Open psql in the Postgres container
 	$(COMPOSE) exec postgres psql -U placar -d placar
