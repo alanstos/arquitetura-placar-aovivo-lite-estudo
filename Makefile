@@ -1,0 +1,89 @@
+SHELL := /bin/bash
+
+COMPOSE      := docker compose -f deploy/docker-compose.yml -p placar
+GO_IMAGE     := golang:1.25-alpine
+KAFKA_BIN    := /opt/kafka/bin
+TOPIC        := match-events
+GO_PACKAGES  := ./pkg/... ./services/...
+
+# Use the local Go toolchain when available; otherwise run Go inside a container.
+ifeq ($(shell command -v go 2>/dev/null),)
+GO := docker run --rm -v $(CURDIR):/src -w /src \
+	-v placar-gomod:/go/pkg/mod -v placar-gocache:/root/.cache/go-build \
+	-e CGO_ENABLED=0 $(GO_IMAGE) go
+else
+GO := go
+endif
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## List available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+## ---------- Infrastructure ----------
+
+.PHONY: up
+up: ## Start the whole stack (detached)
+	$(COMPOSE) up -d --build --wait
+
+.PHONY: down
+down: ## Stop the stack (keeps volumes)
+	$(COMPOSE) down
+
+.PHONY: reset
+reset: ## Stop the stack and DELETE all volumes (Kafka, Postgres, Redis data)
+	$(COMPOSE) down -v
+
+.PHONY: ps
+ps: ## Show container status
+	$(COMPOSE) ps
+
+.PHONY: logs
+logs: ## Follow logs (use s=<service> to filter)
+	$(COMPOSE) logs -f $(s)
+
+## ---------- Inspection ----------
+
+.PHONY: topics
+topics: ## Describe the match-events topic
+	$(COMPOSE) exec kafka $(KAFKA_BIN)/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic $(TOPIC)
+
+.PHONY: tail
+tail: ## Print messages from match-events with key and partition
+	$(COMPOSE) exec kafka $(KAFKA_BIN)/kafka-console-consumer.sh --bootstrap-server kafka:9092 \
+		--topic $(TOPIC) --from-beginning \
+		--property print.key=true --property print.partition=true
+
+.PHONY: groups
+groups: ## Describe all consumer groups (lag per partition)
+	$(COMPOSE) exec kafka $(KAFKA_BIN)/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --all-groups
+
+.PHONY: psql
+psql: ## Open psql in the Postgres container
+	$(COMPOSE) exec postgres psql -U placar -d placar
+
+.PHONY: redis-cli
+redis-cli: ## Open redis-cli in the Redis container
+	$(COMPOSE) exec redis redis-cli
+
+## ---------- Go ----------
+
+.PHONY: test
+test: ## Run Go tests for all modules
+	$(GO) test $(GO_PACKAGES)
+
+.PHONY: vet
+vet: ## Run go vet for all modules
+	$(GO) vet $(GO_PACKAGES)
+
+.PHONY: fmt
+fmt: ## Format Go code
+	$(GO) fmt $(GO_PACKAGES)
+
+.PHONY: tidy
+tidy: ## Run go mod tidy in every module
+	@for m in pkg/events pkg/config services/ingestion-api services/consumers services/web-server; do \
+		echo "tidy $$m"; \
+		$(GO) -C $$m mod tidy || exit 1; \
+	done

@@ -1,0 +1,9 @@
+go 1.25
+
+use (
+	./pkg/config
+	./pkg/events
+	./services/consumers
+	./services/ingestion-api
+	./services/web-server
+)

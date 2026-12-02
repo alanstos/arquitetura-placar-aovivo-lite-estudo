@@ -1,0 +1,8 @@
+// Command consumers is a placeholder; it is implemented in a later phase.
+package main
+
+import "log"
+
+func main() {
+	log.Println("consumers: not implemented yet")
+}
