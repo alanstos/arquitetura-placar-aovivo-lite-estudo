@@ -80,7 +80,7 @@ Go workspace (`go.work`) com um módulo por pasta acima. Módulos importam `pkg/
 3. ✅ Consumers (postgres, redis-state, redis-pubsub).
 4. ✅ WebServer REST + SSE.
 5. ✅ Frontend.
-6. Docs finais e testes de ordem/idempotência.
+6. ✅ Docs finais e testes de ordem/idempotência.
 
 Pare ao fim de cada fase e mostre como validar.
 

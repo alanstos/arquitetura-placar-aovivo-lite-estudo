@@ -122,4 +122,4 @@ Veja também [docs/architecture.md](docs/architecture.md) e [CLAUDE.md](CLAUDE.m
 - [x] Fase 3: Consumers
 - [x] Fase 4: WebServer
 - [x] Fase 5: Frontend
-- [ ] Fase 6: Documentação final e testes de ordem/idempotência
+- [x] Fase 6: Documentação final e testes de ordem/idempotência
