@@ -12,6 +12,7 @@ web/dist/
 .env
 .vscode/
 .idea/
+.claude/
 *.swp
 
 # Local scratch notes
