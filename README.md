@@ -70,9 +70,21 @@ A IngestionAPI reproduz `data/*.csv` em `REPLAY_SPEED` (padrão **60x**: 1 minut
 
 Para **assistir de novo** do zero: `make reset && make up`. Só reiniciar a IngestionAPI republica os mesmos eventos (mesmos IDs e sequences), que os consumers descartam como duplicatas.
 
+### Eventos manuais (tela admin)
+
+Para testar com horários reais, crie jogos e eventos à mão em **http://localhost:8081/admin** (`make admin` mostra a URL):
+
+1. **Novo jogo**: mandante, visitante e início em N minutos (padrão: agora).
+2. Botões do ciclo de vida: **Início do jogo → Intervalo → Início do 2º tempo → Fim de jogo**.
+3. Com o jogo ao vivo: **gol, cartão amarelo ou vermelho**, com time, jogador opcional e minuto (vazio = calculado pelo tempo decorrido).
+
+Cada ação publica um evento no Kafka (provider `manual`) e segue o fluxo normal até o frontend em http://localhost:3000. O relógio anda em tempo real (`clock_rate = 1`).
+
+A variável `PROVIDER` escolhe as fontes: `both` (padrão, CSV + tela), `csv` ou `manual`. Exemplo: `make up PROVIDER=manual`. Os jogos manuais ficam em memória: depois de um restart da IngestionAPI, crie jogos novos (veja o [ADR 0010](docs/adr/0010-manual-provider.md)).
+
 ## Endpoints
 
-**IngestionAPI** (`localhost:8081`, operacional): `GET /healthz`, `GET /status`.
+**IngestionAPI** (`localhost:8081`, operacional): `GET /healthz`, `GET /status` e `GET /admin` (tela de eventos manuais, com `PROVIDER=manual|both`).
 
 ### WebServer (`localhost:8080`)
 

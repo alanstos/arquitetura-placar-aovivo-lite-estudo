@@ -69,14 +69,18 @@ minuto = minuto_base_do_período + (agora - occurred_at_do_início_do_período) 
 ## IngestionAPI por dentro
 
 ```
-cmd/main.go                  montagem: config, provider, producer, HTTP, shutdown
+cmd/main.go                  montagem: config, providers (PROVIDER), producer, HTTP, shutdown
 internal/provider            interface DataProvider + Update (neutro)
 internal/provider/csvprovider  lê CSV, traduz vocabulário, agenda a linha do tempo
+internal/provider/manualprovider  jogos e eventos digitados na tela, com o horário atual
+internal/admin               tela server-side GET /admin (html/template, só formulários)
 internal/ingest              Update → Event: match_id (UUID v5), sequence, payload
 internal/kafka               producer franz-go (idempotente, acks=all, key=match_id)
 ```
 
-- **Trocar de provedor**: criar `internal/provider/<novo>` implementando `DataProvider` e trocar o bloco marcado em `cmd/main.go`. Nada fora de `services/ingestion-api` muda.
+- **Trocar de provedor**: criar `internal/provider/<novo>` implementando `DataProvider` e adicionar um bloco no trecho marcado em `cmd/main.go`. Nada fora de `services/ingestion-api` muda.
+- **Vários providers**: `PROVIDER=csv|manual|both` (padrão `both`). Cada provider roda em sua goroutine com o próprio `Ingestor`. Como o nome do provider entra no `match_id`, os IDs não colidem.
+- **Provider manual** (ADR 0010): a tela `/admin` entrega comandos ao `Stream` do provider, que valida o ciclo de vida, publica e só responde depois do ack. Os inícios de período saem com `clock_rate = 1`.
 - **Sequence em memória**: o replay do CSV é determinístico, então após um restart os mesmos `(match_id, sequence, event_id)` são republicados e os consumers os descartam. Um provedor real exigiria persistir a última sequence por partida (ver ADR 0006).
 - **Falha de publish**: a sequence só avança após o ack. Em erro o processo termina (`restart: on-failure`), para nunca haver lacuna.
 
