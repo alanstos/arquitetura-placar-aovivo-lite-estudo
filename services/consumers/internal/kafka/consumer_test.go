@@ -72,3 +72,23 @@ func TestProcessGivesUp(t *testing.T) {
 		t.Fatalf("calls = %d, want %d", h.calls, maxAttempts)
 	}
 }
+
+// alreadyStored simulates a handler whose store already has the event (idempotent skip).
+type alreadyStored struct{ calls int }
+
+func (h *alreadyStored) Handle(_ context.Context, _ events.Event) (bool, error) {
+	h.calls++
+	return false, nil // duplicate: not an error, just a no-op
+}
+
+func TestProcessSkipsDuplicate(t *testing.T) {
+	// applied=false with no error means the event was already stored. The
+	// consumer must not retry (it is not a failure) and must not return an error.
+	h := &alreadyStored{}
+	if err := process(context.Background(), h, record(t), quiet); err != nil {
+		t.Fatalf("duplicate event must not cause an error: %v", err)
+	}
+	if h.calls != 1 {
+		t.Fatalf("calls = %d, want exactly 1 (no retry on applied=false)", h.calls)
+	}
+}

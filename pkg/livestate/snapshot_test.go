@@ -109,6 +109,28 @@ func TestApplyIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestApplyOutOfOrderLosesEffect(t *testing.T) {
+	all := matchEvents(t)
+
+	// Kafka guarantees in-order delivery per partition (key = match_id). This test
+	// documents what would go wrong if that guarantee broke: a late event whose
+	// sequence is older than last_sequence is permanently ignored, so its effect
+	// — here, starting the clock — is lost forever.
+	var s Snapshot
+	s.Apply(all[0]) // seq 1: MATCH_SCHEDULED
+	s.Apply(all[2]) // seq 3: GOAL — arrives before seq 2 (hypothetical delivery gap)
+
+	if applied := s.Apply(all[1]); applied { // seq 2: MATCH_STARTED, now late
+		t.Fatal("late MATCH_STARTED must be rejected (sequence 2 <= last_sequence 3)")
+	}
+	if s.Clock.Running {
+		t.Error("clock must not start when MATCH_STARTED was skipped")
+	}
+	if s.Status == events.StatusLive {
+		t.Error("status must not be live when MATCH_STARTED was never applied")
+	}
+}
+
 func TestRecentEventsAreCapped(t *testing.T) {
 	var s Snapshot
 	for seq := int64(1); seq <= MaxRecentEvents+5; seq++ {
