@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placar · Admin</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#667085; --line:#e3e6eb;
+          --accent:#1f7a4d; --danger:#b42318; --warn:#b54708; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1b1f27; --text:#e7e9ee; --muted:#9aa3b2; --line:#2c323d;
+            --accent:#3fb27f; --danger:#f97066; --warn:#fdb022; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:0; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  a { color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .flash { padding:10px 14px; border-radius:8px; margin-bottom:16px; border:1px solid; }
+  .flash.err { color:var(--danger); border-color:var(--danger); }
+  .flash.ok  { color:var(--accent); border-color:var(--accent); }
+  form.row { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  input, select, button { font:inherit; padding:7px 10px; border-radius:7px; border:1px solid var(--line);
+                          background:var(--bg); color:var(--text); }
+  input.min { width:80px; }
+  button { cursor:pointer; background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.secondary { background:transparent; color:var(--accent); }
+  .head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; margin-bottom:12px; }
+  .score { font-size:20px; font-weight:700; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .badge.live { color:var(--danger); border-color:var(--danger); }
+  .muted { color:var(--muted); font-size:13px; }
+  .actions { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:12px 0; }
+  ol { margin:8px 0 0; padding-left:20px; }
+  li { margin:2px 0; }
+  code { font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Admin · eventos manuais</h1>
+  <p class="sub">Cada ação publica um evento no Kafka com o horário de agora (provider <code>manual</code>).
+    Acompanhe em <a href="{{.WebURL}}" target="_blank">{{.WebURL}}</a>.</p>
+
+  {{with .Error}}<div class="flash err">{{.}}</div>{{end}}
+  {{with .Notice}}<div class="flash ok">{{.}}</div>{{end}}
+
+  <section class="card">
+    <h2>Novo jogo</h2>
+    <form class="row" method="post" action="/admin/matches" style="margin-top:10px">
+      <label>Mandante <input name="home" required placeholder="Aurora FC"></label>
+      <label>Visitante <input name="away" required placeholder="Porto Vermelho EC"></label>
+      <label>Início em (min) <input class="min" name="kickoff_in" type="number" value="0"></label>
+      <button type="submit">Criar jogo</button>
+    </form>
+  </section>
+
+  {{range $m := .Matches}}
+  <section class="card" id="m-{{.MatchID}}">
+    <div class="head">
+      <div>
+        <div class="score">{{.HomeTeam}} {{.HomeScore}} × {{.AwayScore}} {{.AwayTeam}}</div>
+        <div class="muted">kickoff {{ago .KickoffAt}} · <code>{{.MatchID}}</code></div>
+      </div>
+      <span class="badge{{if .Live}} live{{end}}">{{statusLabel .Status}}{{if .Period}} · {{.Period}}º tempo{{end}}</span>
+    </div>
+
+    <div class="actions">
+      {{with .Next}}
+      <form method="post" action="/admin/matches/{{$m.MatchID}}/events">
+        <input type="hidden" name="type" value="{{.}}">
+        <button type="submit" class="secondary">{{eventLabel .}}</button>
+      </form>
+      {{end}}
+
+      {{if .Live}}
+      <form class="row" method="post" action="/admin/matches/{{.MatchID}}/events">
+        <label>Evento
+          <select name="type">{{range $.Scoring}}<option value="{{.}}">{{eventLabel .}}</option>{{end}}</select>
+        </label>
+        <label>Time
+          <select name="team">
+            <option value="home">{{.HomeTeam}}</option>
+            <option value="away">{{.AwayTeam}}</option>
+          </select>
+        </label>
+        <label>Jogador <input name="player" placeholder="opcional"></label>
+        <label>Minuto <input class="min" name="minute" type="number" min="0" max="150" placeholder="auto"></label>
+        <button type="submit">Publicar</button>
+      </form>
+      {{end}}
+    </div>
+
+    <ol>
+      {{range .Events}}
+      <li>{{if .Minute}}{{.Minute}}' · {{end}}{{eventLabel .Type}}{{with teamName $m.Match .Team}} · {{.}}{{end}}{{with .Player}} ({{.}}){{end}}
+        <span class="muted">{{ago .OccurredAt}}</span></li>
+      {{end}}
+    </ol>
+  </section>
+  {{else}}
+  <p class="muted">Nenhum jogo manual ainda. Os jogos ficam em memória: depois de um restart da ingestion-api, crie novos.</p>
+  {{end}}
+</main>
+</body>
+</html>
