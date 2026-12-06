@@ -126,6 +126,8 @@ services:
       HTTP_ADDR: ":8081"
       # 1 = real time, 10, 60 (default: one match minute per second).
       REPLAY_SPEED: ${REPLAY_SPEED:-60}
+      # csv (replay data/), manual (admin page at :8081/admin) or both.
+      PROVIDER: ${PROVIDER:-both}
     volumes:
       - ../data:/data:ro
     ports:

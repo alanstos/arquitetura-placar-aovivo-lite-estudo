@@ -55,8 +55,12 @@ logs: ## Follow logs (use s=<service> to filter)
 ## ---------- Inspection ----------
 
 .PHONY: status
-status: ## Show IngestionAPI replay status (last sequence per match)
+status: ## Show IngestionAPI status (providers, last sequence per match)
 	@curl -fsS localhost:8081/status | python3 -m json.tool
+
+.PHONY: admin
+admin: ## Admin page to create matches and events by hand (PROVIDER=manual|both)
+	@echo "http://localhost:8081/admin"
 
 .PHONY: matches
 matches: ## List matches from the WebServer (GET /matches)
